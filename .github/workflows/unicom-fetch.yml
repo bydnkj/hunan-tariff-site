@@ -39,6 +39,20 @@ jobs:
         with:
           python-version: '3.11'
 
+      # 联通累积池 _pool.json 被 .gitignore 排除（Cloudflare Pages 25MB 单文件限制），
+      # 不随仓库提交。缺少它时 load_pool() 返回空 → pool_update() 判定为冷启动
+      # → 主流程 `if cold: continue` 跳过变化比对 → history.json 永远不追加。
+      # 这就是变化历史停在 2026-11-01 的根因。用 Actions 缓存把它跨运行带回来。
+      - name: 恢复累积池
+        uses: actions/cache@v4
+        with:
+          path: unicom/data/_pool.json
+          # key 必须每轮唯一，否则命中旧缓存后不会写回本轮的新池；
+          # restore-keys 前缀匹配，把最近一次运行留下的池捞回来。
+          key: unicom-pool-${{ github.run_id }}
+          restore-keys: |
+            unicom-pool-
+
       - name: 运行联通管线
         run: |
           set -e
